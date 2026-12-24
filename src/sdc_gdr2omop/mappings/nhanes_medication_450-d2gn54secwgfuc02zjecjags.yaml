@@ -1,0 +1,50 @@
+# NHANES Medication 4.5.0 (FAIR Data Demo) to OMOP CDM 5.4
+# Written by tools/build_mapping.py from tools/specs/nhanes_medication_450.py; labels in the comments.
+mapping:
+  id: nhanes-medication-4.5.0-omop-5.4
+  version: 1
+  author: Axius SDC, Inc.
+  date: '2026-12-24'
+  description: The NHANES Medication 4.5.0 model's values as OMOP CDM 5.4 rows. The concepts are the model's own links and
+    code bindings, looked up in the user's vocabulary; NHANES's prevention reason codes are not ICD-10-CM and get no concept.
+model:
+  ct_id: d2gn54secwgfuc02zjecjags
+  schema_sha256: 26dcdd4a1520d662b22b6bdfd30c8378939c145eb69be04227b2d725812bf10d
+target:
+  name: OMOP CDM
+  version: '5.4'
+rules:
+  # Prevention Reason (NHANES)
+  - {cluster: hcjdldub0hu1mfd06kkbj6zd, to: +OBSERVATION}
+  # NHANES Medication Governed Record
+  - {cluster: eszoa4tzvdmgz08mbsqpj4n9, to: .}
+  # NHANES Medication
+  - {cluster: k9n4p9q0o2w7nd7fqsrtq5ti, to: .}
+  # Audit Event
+  - {cluster: xdi5zn4v7qusx3sxuevhn0pz, to: '-', transform: omit, reason: 'the record''s audit event: OMOP CDM has no table for it'}
+  # PROV Activity
+  - {cluster: u6vp5b222b9jcd63wovly6rj, to: '-', transform: omit, reason: 'the record''s provenance: OMOP CDM has no table for it'}
+  # PROV Agent
+  - {cluster: s7h1g0a5mndprwfk38ypflwu, to: '-', transform: omit, reason: 'the record''s provenance: OMOP CDM has no table for it'}
+  # Respondent Sequence Number (SEQN)
+  - {component: f0rsytc7qo3amp4fg4mkiv09, to: RECORD/person_id, transform: copy, also: [{to: RECORD/event_date, transform: constant, value: '2017-01-01'}]}
+  # every answer: an OBSERVATION row
+  - {sdc_type: XdToken, to: +OBSERVATION/value_as_concept_id, transform: copy}
+  # every count: an OBSERVATION row
+  - {sdc_type: XdCount, to: +OBSERVATION/value_as_number, transform: copy}
+  # Generic Drug Code (RXDDRGID)
+  - {component: vl8b0lo3pkql6ek9xnmhhgxl, to: DRUG_EXPOSURE/drug_source_value, transform: copy}
+  # Generic Drug Name (RXDDRUG)
+  - {component: aut5uvzn0y8wb9xj2ox2n4wh, to: '-', transform: omit, reason: DRUG_EXPOSURE has no column for a drug's name; the drug is its source code}
+  # Diagnosis Code (ICD-10-CM)
+  - {component: km7yfw4egxchlb92ya8cqurd, to: +CONDITION_OCCURRENCE/condition_source_value, transform: copy}
+  # Code Display Text
+  - {component: sd8mz3gkz5fz0udjdzy3fz11, to: '-', transform: omit, reason: 'OMOP keeps no display text: a concept''s name is the vocabulary''s'}
+  # Code System: NHANES Prevention Reason (within Prevention Reason (NHANES))
+  - {component: m5mmhesnjwbf52fwdo8jzqxp, within: [hcjdldub0hu1mfd06kkbj6zd], to: '-', transform: omit, reason: 'a code system OMOP''s vocabularies do not carry: the code has no concept'}
+  # Code System: ICD-10-CM
+  - {component: jwgx8nvbtsim7ck4uqmpqyl2, to: '-', transform: omit, reason: the code system is the vocabulary the condition's code is looked up in}
+  # Prevention Reason Code (NHANES) (within Prevention Reason (NHANES))
+  - {component: fkfgjboicxhcx4j0l7jhqw42, within: [hcjdldub0hu1mfd06kkbj6zd], to: observation_source_value, transform: copy}
+  # Code Display Text (within Prevention Reason (NHANES))
+  - {component: sd8mz3gkz5fz0udjdzy3fz11, within: [hcjdldub0hu1mfd06kkbj6zd], to: value_as_string, transform: copy}

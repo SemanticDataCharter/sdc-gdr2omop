@@ -1,5 +1,20 @@
 # Changelog
 
+## 4.0.7 (unreleased)
+
+- **FAIR Data Demo 4.5.0:** NHANES Participant 4.5.0 (`iaffblv1bi8vnevlw001yxln`) and NHANES Medication 4.5.0
+  (`d2gn54secwgfuc02zjecjags`), their mappings, and samples of the same 200 participants and 200 medicines as the 4.3.1
+  and 4.3.0 samples. 4.5.0 revises components so that an Exceptional Value can stand in place of any value; labels,
+  structure and concept links are unchanged. A new test holds that the output has the same content as the earlier
+  model's, apart from identifiers, creation times and order. The earlier mappings stay, for records made on those models.
+- **Fix: a row's code no longer depends on the order of its values.** When another value of a row came before the code
+  that names it, the row took the component's identifier as its source value and the code was then refused ("two values
+  for observation.observation_source_value"). NHANES Medication 4.5.0 lists a prevention reason's description before its
+  code, so every record with one failed. The code now replaces the default.
+- **A cluster rule can open a row.** `{cluster: ..., to: +OBSERVATION}` gives each instance of the cluster a row of its
+  own. The Medication 4.5.0 mapping uses it for prevention reasons, so a medicine with two or three has a row for each.
+  The 4.3.0 mapping puts them in one row and refuses such a record; it is published and stays as it is.
+
 ## 4.0.6 (2026-10-27)
 
 - **FAIR Data Demo 4.3.1:** NHANES Participant 4.3.1 (`fafj69kdii37997sy7dpsz13`): its mapping and a sample of the

@@ -5,9 +5,10 @@ Governed Data Records as rows of the OMOP Common Data Model 5.4. A target mapper
 against its model and reports each one; this package says which OMOP table and column each value goes to, takes each
 row's concept from the model, and writes one CSV per table. Outbound only. Apache 2.0.
 
-**Status:** 4.0.6. Models so far, from the [FAIR Data Demo](https://github.com/SemanticDataCharter/FAIR_Data_Demo):
-**NHANES Participant 4.3.1** (`fafj69kdii37997sy7dpsz13`) and **NHANES Medication 4.3.0** (`plc9gto1kzy244g1r2op257f`),
-and the retired models whose records still exist: NHANES Participant 4.3.0 (`drjvqb171q9pqwcdq6nxxrr4`), 4.2.4 (`tp5pg0u4dasqarie0b3ujn2u`), 4.2.3
+**Status:** 4.0.7. Models so far, from the [FAIR Data Demo](https://github.com/SemanticDataCharter/FAIR_Data_Demo):
+**NHANES Participant 4.5.0** (`iaffblv1bi8vnevlw001yxln`) and **NHANES Medication 4.5.0** (`d2gn54secwgfuc02zjecjags`),
+and the earlier models whose records still exist: NHANES Medication 4.3.0 (`plc9gto1kzy244g1r2op257f`), NHANES Participant 4.3.1
+(`fafj69kdii37997sy7dpsz13`), 4.3.0 (`drjvqb171q9pqwcdq6nxxrr4`), 4.2.4 (`tp5pg0u4dasqarie0b3ujn2u`), 4.2.3
 (`eehpfapwgvxtzdrofgstdcfs`) and 4.2.0 (`xy8upneajsb8vdcmnve01g6g`), and NHANES Medication 4.2.0
 (`epbdfmvxc3gbh5f66hhb3o2m`). 4.3.0 carries a refused or unknown answer as an Exceptional Value in place of the answer,
 and NHANES's prevention reason codes (`I21.P`, prevent heart attack) as a code system of their own, not ICD-10-CM (the
@@ -23,7 +24,7 @@ from sdc_mapper import Engine, load_mapping
 from sdc_gdr2omop import OMOPMapper, mapping_path
 
 mapper = OMOPMapper("/path/to/athena")         # or SDC_OMOP_VOCABULARY; without one, every concept_id is 0
-result = Engine().map_record(xml, mapper, load_mapping(mapping_path("fafj69kdii37997sy7dpsz13")))
+result = Engine().map_record(xml, mapper, load_mapping(mapping_path("iaffblv1bi8vnevlw001yxln")))
 result.files            # {"person.csv": ..., "measurement.csv": ..., ...}, the DDL's columns in order
 result.report           # every value: lookup, declared, carried or not representable, and why
 ```
@@ -49,7 +50,8 @@ OMOP's "No matching concept", and the source code stays in the row's source valu
 
 A mapping file, one per model (`src/sdc_gdr2omop/mappings/`), says which table and column each value goes to:
 `+MEASUREMENT/value_as_number` (a row of its own), `PERSON/gender_concept_id` (the record's one PERSON row),
-`RECORD/person_id` and `RECORD/event_date` (what every row of the record takes). Defaults by type keep it short: a
+`RECORD/person_id` and `RECORD/event_date` (what every row of the record takes). A cluster rule to `+OBSERVATION` gives
+each instance of that cluster a row, and the values in it name only their columns. Defaults by type keep it short: a
 quantity is a MEASUREMENT row, an answer or a count an OBSERVATION row.
 
 The concepts come from the model, not the mapping:
@@ -94,9 +96,11 @@ Every value of every record, the record's provenance and audit included:
 | NHANES Participant 4.2.4 | 200 | 19235 | 9026 (46.9%) | 2066 (10.7%) | 50 (0.3%) | 8093 (42.1%) |
 | NHANES Participant 4.3.0 | 200 | 19247 | 9026 (46.9%) | 2066 (10.7%) | 62 (0.3%) | 8093 (42.0%) |
 | NHANES Participant 4.3.1 | 200 | 19247 | 9026 (46.9%) | 2066 (10.7%) | 62 (0.3%) | 8093 (42.0%) |
+| NHANES Participant 4.5.0 | 200 | 19247 | 9026 (46.9%) | 2066 (10.7%) | 62 (0.3%) | 8093 (42.0%) |
 | NHANES Medication | 200 | 6991 | 400 (5.7%) | 591 (8.5%) | 200 (2.9%) | 5800 (83.0%) |
 | NHANES Medication 4.3.0 | 200 | 6997 | 394 (5.6%) | 601 (8.6%) | 212 (3.0%) | 5790 (82.7%) |
-| **All** | 1400 | 110178 | 45968 (41.7%) | 11454 (10.4%) | 680 (0.6%) | 52076 (47.3%) |
+| NHANES Medication 4.5.0 | 200 | 6997 | 394 (5.6%) | 601 (8.6%) | 212 (3.0%) | 5790 (82.7%) |
+| **All** | 1800 | 136422 | 55388 (40.6%) | 14121 (10.4%) | 954 (0.7%) | 65959 (48.3%) |
 
 The record's data alone (provenance and audit left out):
 
@@ -107,9 +111,11 @@ The record's data alone (provenance and audit left out):
 | NHANES Participant 4.2.4 | 200 | 13835 | 9026 (65.2%) | 2066 (14.9%) | 50 (0.4%) | 2693 (19.5%) |
 | NHANES Participant 4.3.0 | 200 | 13847 | 9026 (65.2%) | 2066 (14.9%) | 62 (0.4%) | 2693 (19.4%) |
 | NHANES Participant 4.3.1 | 200 | 13847 | 9026 (65.2%) | 2066 (14.9%) | 62 (0.4%) | 2693 (19.4%) |
+| NHANES Participant 4.5.0 | 200 | 13847 | 9026 (65.2%) | 2066 (14.9%) | 62 (0.4%) | 2693 (19.4%) |
 | NHANES Medication | 200 | 1591 | 400 (25.1%) | 591 (37.1%) | 200 (12.6%) | 400 (25.1%) |
 | NHANES Medication 4.3.0 | 200 | 1597 | 394 (24.7%) | 601 (37.6%) | 212 (13.3%) | 390 (24.4%) |
-| **All** | 1400 | 72378 | 45968 (63.5%) | 11454 (15.8%) | 680 (0.9%) | 14276 (19.7%) |
+| NHANES Medication 4.5.0 | 200 | 1597 | 394 (24.7%) | 601 (37.6%) | 212 (13.3%) | 390 (24.4%) |
+| **All** | 1800 | 87822 | 55388 (63.1%) | 14121 (16.1%) | 954 (1.1%) | 17359 (19.8%) |
 
 What OMOP cannot hold here: the record's provenance and audit; the survey's design (weights, strata, primary sampling
 units, release, interview status), which describes the sample rather than the person; a blood pressure reading's body

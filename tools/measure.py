@@ -20,8 +20,10 @@ MODELS = [("NHANES Participant", "nhanes-participant", "xy8upneajsb8vdcmnve01g6g
           ("NHANES Participant 4.2.4", "nhanes-participant-424", "tp5pg0u4dasqarie0b3ujn2u"),
           ("NHANES Participant 4.3.0", "nhanes-participant-430", "drjvqb171q9pqwcdq6nxxrr4"),
           ("NHANES Participant 4.3.1", "nhanes-participant-431", "fafj69kdii37997sy7dpsz13"),
+          ("NHANES Participant 4.5.0", "nhanes-participant-450", "iaffblv1bi8vnevlw001yxln"),
           ("NHANES Medication", "nhanes-medication", "epbdfmvxc3gbh5f66hhb3o2m"),
-          ("NHANES Medication 4.3.0", "nhanes-medication-430", "plc9gto1kzy244g1r2op257f")]
+          ("NHANES Medication 4.3.0", "nhanes-medication-430", "plc9gto1kzy244g1r2op257f"),
+          ("NHANES Medication 4.5.0", "nhanes-medication-450", "d2gn54secwgfuc02zjecjags")]
 RECORD_CLUSTERS = {"Audit Event", "PROV Activity", "PROV Agent", "PROV Entity"}
 
 
