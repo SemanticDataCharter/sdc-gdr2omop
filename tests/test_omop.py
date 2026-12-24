@@ -23,9 +23,10 @@ SDC4 = "https://semanticdatacharter.com/ns/sdc4/"
 #: stays published: records made on the retired models still exist.
 PARTICIPANTS = [("nhanes-participant", "xy8upneajsb8vdcmnve01g6g"), ("nhanes-participant-423", "eehpfapwgvxtzdrofgstdcfs"),
                 ("nhanes-participant-424", "tp5pg0u4dasqarie0b3ujn2u"), ("nhanes-participant-430", "drjvqb171q9pqwcdq6nxxrr4"),
-                ("nhanes-participant-431", "fafj69kdii37997sy7dpsz13")]
+                ("nhanes-participant-431", "fafj69kdii37997sy7dpsz13"), ("nhanes-participant-450", "iaffblv1bi8vnevlw001yxln")]
 MEDICATION = ("nhanes-medication", "epbdfmvxc3gbh5f66hhb3o2m")
 MEDICATION_430 = ("nhanes-medication-430", "plc9gto1kzy244g1r2op257f")
+MEDICATION_450 = ("nhanes-medication-450", "d2gn54secwgfuc02zjecjags")
 
 
 @pytest.fixture(scope="module")
@@ -33,7 +34,7 @@ def engine(tmp_path_factory):
     return Engine(schema_dir=tmp_path_factory.mktemp("schemas"))
 
 
-@pytest.fixture(params=PARTICIPANTS, ids=["4.2.0", "4.2.3", "4.2.4", "4.3.0", "4.3.1"])
+@pytest.fixture(params=PARTICIPANTS, ids=["4.2.0", "4.2.3", "4.2.4", "4.3.0", "4.3.1", "4.5.0"])
 def participant(request):
     return request.param
 
@@ -42,9 +43,18 @@ def records(doc):
     return sorted((ROOT / "samples" / doc[0] / "records").glob("*.xml"))
 
 
+#: The systolic pressure's component: 4.5.0 revises it, the earlier models share one.
+SYSTOLIC = "r1ve12xphsb5hu2yjmhksw5h"
+SYSTOLIC_450 = "rh1qa9pnic6px4p68wy4n3g0"
+
+
+def systolic_id(doc) -> str:
+    return SYSTOLIC_450 if doc == PARTICIPANTS[-1] else SYSTOLIC
+
+
 def examined(doc) -> bytes:
     """The first sample record with a blood pressure reading: the cases below need the exam's measurements."""
-    return next(x for x in (f.read_bytes() for f in records(doc)) if b"r1ve12xphsb5hu2yjmhksw5h" in x)
+    return next(x for x in (f.read_bytes() for f in records(doc)) if systolic_id(doc).encode() in x)
 
 
 def run(engine, doc, xml: bytes, mapper=None, mapping=None):
@@ -79,7 +89,7 @@ def test_concepts_are_the_models_looked_up_in_the_users_vocabulary(engine, parti
     r = run(engine, participant, examined(participant), OMOPMapper(VOCAB))
     systolic = [m for m in rows(r, "measurement") if m["measurement_concept_id"] == "2000000001"]
     assert systolic and all(m["unit_concept_id"] == "2000000003" and m["unit_source_value"] == "mmHg" for m in systolic)
-    assert all(m["measurement_source_value"] == "r1ve12xphsb5hu2yjmhksw5h" for m in systolic), "the component's id"
+    assert all(m["measurement_source_value"] == systolic_id(participant) for m in systolic), "the component's id"
     person = rows(r, "person")[0]
     assert person["gender_concept_id"] in ("2000000007", "2000000008")
     sys = next(v for v in r.report.values if v["label"] == "Systolic Blood Pressure")
@@ -146,7 +156,7 @@ def test_an_exceptional_value_is_carried_as_its_code(engine, participant):
     ev = r.report.exceptional[0]
     assert (ev["class"], ev["target_code"]) == (EV_CARRIED, "ASKR")
     m = [x for x in rows(r, "measurement") if x["value_source_value"] == "ASKR"]
-    assert m and m[0]["value_as_number"] == "" and m[0]["measurement_source_value"] == "r1ve12xphsb5hu2yjmhksw5h"
+    assert m and m[0]["value_as_number"] == "" and m[0]["measurement_source_value"] == systolic_id(participant)
 
 
 def test_an_exceptional_birth_year_loses_the_person(engine, participant):
@@ -164,7 +174,7 @@ def test_a_lost_persons_carried_values_are_not_exceptional(engine, participant):
     source text, with it as not representable, not as a lost Exceptional Value (4.0.3: such a record was refused)."""
     for f in records(participant):
         x = f.read_bytes()
-        if b"r1ve12xphsb5hu2yjmhksw5h" not in x or b"Hispanic, Latino, or Spanish" not in x:
+        if systolic_id(participant).encode() not in x or b"Hispanic, Latino, or Spanish" not in x:
             continue
         r = run(engine, participant, with_ev(participant, x, "Age"))
         assert r.outcome == VALID, r.errors
@@ -279,14 +289,16 @@ def test_every_medication_430_record_maps_and_loads(engine):
     assert con.execute("select count(*) from drug_exposure").fetchone()[0] > 0
 
 
-def test_an_nhanes_prevention_code_is_never_icd10cm(engine):
+@pytest.mark.parametrize("doc", [MEDICATION_430, MEDICATION_450], ids=lambda d: d[0])
+def test_an_nhanes_prevention_code_is_never_icd10cm(engine, doc):
     """FAIR 4.3.0: I21.P (prevent heart attack) is NHANES's code, not ICD-10-CM. It is an OBSERVATION with no concept,
     the code and NHANES's description as its source value and text, and never a condition. Even a vocabulary with an
-    ICD10CM concept coded I21.P does not give it one: the code is never looked up as ICD-10-CM."""
-    xs = _with(MEDICATION_430, b"Prevention Reason Code (NHANES)")
+    ICD10CM concept coded I21.P does not give it one: the code is never looked up as ICD-10-CM. 4.5.0 writes the
+    description before the code, 4.3.0 after it; the row is the same."""
+    xs = _with(doc, b"Prevention Reason Code (NHANES)")
     assert xs, "the sample has prevention codes"
     for xml in xs:
-        r = run(engine, MEDICATION_430, xml, OMOPMapper(VOCAB))
+        r = run(engine, doc, xml, OMOPMapper(VOCAB))
         assert r.outcome == VALID, r.errors
         codes = [c.decode() for c in __import__("re").findall(rb"Prevention Reason Code \(NHANES\)</label>\s*<xdstring-value>([^<]+)", xml)]
         obs = {o["observation_source_value"]: o for o in rows(r, "observation")}
@@ -351,3 +363,58 @@ def test_a_part_of_a_compound_concept_is_not_the_elements_concept(engine):
     assert all(x["observation_concept_id"] == "0" and x["observation_source_concept_id"] in ("", "0") for x in new)
     old = pregnancy_rows(("nhanes-participant-430", "drjvqb171q9pqwcdq6nxxrr4"), "ukvlpa3hvurit0wuzkkgh7nx")
     assert all(x["observation_source_concept_id"] == "2000000033" for x in old)   # the 4.3.0 model's exact-match claim
+
+
+PAIRS_450 = [(PARTICIPANTS[-2], PARTICIPANTS[-1]), (MEDICATION_430, MEDICATION_450)]
+
+
+@pytest.mark.parametrize("pair", PAIRS_450, ids=["participant", "medication"])
+def test_450_output_matches_the_model_it_revises(engine, pair):
+    """FAIR 4.5.0 gives revised components new identifiers and changes no label, structure or concept link. For the
+    same source rows, the output holds what the earlier model's does, apart from identifiers, creation times and the
+    order the model lists its values in, and both reports give every value the same class."""
+    import re
+    row = re.compile(rb"urn:fair-data-demo:activity:[^<]+")
+    stamp = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[^\s\",|]*|\b20\d{12}\b")
+
+    def clean(text):
+        text = stamp.sub("TIME", re.sub(r"[a-z0-9]{24}", "ID", text))
+        return re.sub(r"4\.(3\.0|3\.1|5\.0)", "V", text)
+
+    def lines(files):
+        """Every row of every table without its sequence number, in no order."""
+        out = []
+        for name, data in files.items():
+            for r in csv.DictReader(io.StringIO(clean(data.decode()))):
+                if name != "person.csv":
+                    r.pop(name.removesuffix(".csv") + "_id", None)
+                out.append((name, sorted(r.items())))
+        return sorted(out)
+
+    def outputs(doc):
+        out = {}
+        for f in records(doc):
+            x = f.read_bytes()
+            r = run(engine, doc, x, OMOPMapper(VOCAB))
+            assert r.outcome == VALID, (f.name, r.errors)
+            out[row.search(x).group(0)] = (lines(r.files), sorted((v["label"], v["class"]) for v in r.report.values))
+        return out
+    old, new = pair
+    a, b = outputs(old), outputs(new)
+    assert len(a) == 200 and set(a) == set(b)
+    differing = [k for k in a if a[k] != b[k]]
+    assert not differing, (new, differing[:3])
+
+
+def test_each_prevention_reason_is_a_row_of_its_own(engine):
+    """A medicine can be taken to prevent two or three things. The demo record beside the sample (two-reasons.xml)
+    has more than one: each code is an OBSERVATION row with its own description."""
+    import re
+    xml = (ROOT / "samples" / MEDICATION_450[0] / "two-reasons.xml").read_bytes()
+    codes = re.findall(rb"Prevention Reason Code \(NHANES\)</label>\s*<xdstring-value>([^<]+)", xml)
+    texts = re.findall(rb"Code Display Text</label>\s*<xdstring-value>(Prevent[^<]+)", xml)
+    assert len(codes) >= 2 and len(texts) == len(codes)
+    r = run(engine, MEDICATION_450, xml, OMOPMapper(VOCAB))
+    assert r.outcome == VALID, r.errors
+    got = [(o["observation_source_value"], o["value_as_string"]) for o in rows(r, "observation") if o["value_as_string"].startswith("Prevent")]
+    assert sorted(got) == sorted((c.decode(), t.decode()) for c, t in zip(codes, texts))
