@@ -64,7 +64,10 @@ FACTS = {"condition_occurrence": "condition", "drug_exposure": "drug exposure", 
 
 
 def _own(key) -> bool:
-    return isinstance(key, tuple) and bool(key) and isinstance(key[-1], tuple) and key[-1][:1] == ("+",)
+    """Whether a step is a row of its own: `+TABLE` in a value's rule (one row per value), or a table named by a cluster
+    rule (one row per instance of the cluster). A plain TABLE in a value's rule, whose key ends in the value's
+    occurrence (`#`), is the record's one row of that table."""
+    return isinstance(key, tuple) and bool(key) and isinstance(key[-1], tuple) and key[-1][:1] != ("#",)
 
 
 def _source_column(table: str, column: str) -> str | None:
@@ -200,6 +203,10 @@ class OMOPMapper:
                 row.set("unit_source_value", v.units.symbol)
                 row.set("unit_concept_id", voc.standard("UCUM", v.units.symbol))
         elif event and column == event.source:              # the value is a code: its vocabulary is the component's
+            if row.default_source:                          # another value of the row came first: the code replaces its default
+                for c in (event.source, event.source_concept, event.concept):
+                    row.values.pop(c, None)
+                row.default_source = False
             row.set(column, p.text, position=v.position)
             vocabulary = code_system_of(v.links)
             if vocabulary:
@@ -238,6 +245,7 @@ class OMOPMapper:
             return False
         found = concept_of(v.links)
         row.set(event.source, v.ct_id)
+        row.default_source = True
         if found:
             row.set(event.source_concept, self.vocabulary.source(*found))
             row.set(event.concept, self.vocabulary.standard(*found))

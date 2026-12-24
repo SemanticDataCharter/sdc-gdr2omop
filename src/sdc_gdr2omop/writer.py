@@ -55,6 +55,7 @@ class Row:
     table: str
     values: dict[str, str] = field(default_factory=dict)
     positions: set[int] = field(default_factory=set)        # values of the record written in this row
+    default_source: bool = False                            # the source value is a component's identifier, not a code
 
     def set(self, column: str, value, *, position: int | None = None, overwrite: bool = False):
         if column not in {c.name for c in columns(self.table)}:
